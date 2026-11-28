@@ -34,7 +34,6 @@ if analyze_btn:
         with st.spinner("Analisando currículo..."):
             resume_text = extract_text_from_pdf(uploaded_file)
             
-            # Validação caso o PDF seja uma imagem escaneada sem texto
             if not resume_text or not resume_text.strip():
                 st.error("❌ Não foi possível extrair texto deste PDF. Verifique se o arquivo não é uma imagem escaneada.")
                 st.stop()
@@ -46,11 +45,13 @@ if analyze_btn:
 
         score = min(int(result["score"]), 100)
         missing = result.get("missing_keywords", [])
+        matched = result.get("matched_keywords", [])
 
         # Métricas em destaque
-        m1, m2 = st.columns(2)
+        m1, m2, m3 = st.columns(3)
         m1.metric(label="Taxa de Compatibilidade", value=f"{score}%")
-        m2.metric(label="Palavras-chave Ausentes", value=len(missing))
+        m2.metric(label="Palavras-chave Encontradas", value=len(matched))
+        m3.metric(label="Palavras-chave Ausentes", value=len(missing))
 
         st.progress(score)
 
@@ -62,24 +63,40 @@ if analyze_btn:
         else:
             st.error("🎯 Baixa compatibilidade. Considere adaptar seu resumo e experiências usando os termos da vaga.")
 
-        # Exibição das palavras ausentes
-        if missing:
-            st.subheader("🔍 Palavras-chave da vaga ausentes no currículo:")
-            st.write(", ".join(f"`{word}`" for word in missing))
-        else:
-            st.success("Todas as principais palavras-chave da vaga foram encontradas!")
+        st.divider()
+
+        # Exibição lado a lado: Encontradas vs. Ausentes
+        kw_col1, kw_col2 = st.columns(2, gap="large")
+
+        with kw_col1:
+            st.subheader("✅ Palavras-chave Encontradas")
+            if matched:
+                st.write(", ".join(f"`{word}`" for word in matched))
+            else:
+                st.info("Nenhuma palavra-chave relevante da vaga foi encontrada no currículo.")
+
+        with kw_col2:
+            st.subheader("🔍 Palavras-chave Ausentes")
+            if missing:
+                st.write(", ".join(f"`{word}`" for word in missing))
+            else:
+                st.success("Excelente! As principais palavras-chave da vaga já estão no seu currículo.")
+
+        st.divider()
 
         # Opção de baixar relatório em texto
         report_text = (
             f"RELATÓRIO ATS RESUME ANALYZER\n"
             f"Arquivo: {uploaded_file.name}\n"
             f"Compatibilidade: {score}%\n\n"
+            f"Palavras-chave encontradas ({len(matched)}):\n"
+            + (", ".join(matched) if matched else "Nenhuma") + "\n\n"
             f"Palavras-chave ausentes ({len(missing)}):\n"
             + (", ".join(missing) if missing else "Nenhuma")
         )
         
         st.download_button(
-            label="📥 Baixar Relatório (.txt)",
+            label="📥 Baixar Relatório Completo (.txt)",
             data=report_text,
             file_name="relatorio_ats.txt",
             mime="text/plain"
